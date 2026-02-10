@@ -1,0 +1,10 @@
+kaggle==1.8.3
+kagglesdk==0.1.15
+kaleido==1.2.0
+matplotlib==3.10.8
+matplotlib-inline==0.2.1
+notebook==7.5.3
+numpy==2.4.1
+pandas==2.3.3
+plotly==6.5.2
+seaborn==0.13.2
