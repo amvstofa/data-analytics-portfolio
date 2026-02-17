@@ -157,12 +157,27 @@ ORDER BY 1 ASC
 --------------------------------------------------------------------------------
 
 -- 15. Tren Bulanan: Tampilkan total pendapatan (revenue) dan jumlah pesanan untuk setiap bulan selama tahun 2017-2018.
-
 SELECT
-	TO_CHAR(order_purchase_timestamp, 'YYYY-MM') as tahun
-FROM orders
+	TO_CHAR(o.order_purchase_timestamp, 'YYYY-MM') as tahun,
+	SUM(oi.price) AS revenue,
+	COUNT(DISTINCT o.order_id) AS jumlah_pesanan
+FROM orders o 
+	JOIN order_items oi
+		ON oi.order_id = o.order_id
+	WHERE o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2019-01-01'
+GROUP BY 1
+ORDER BY 1;
 -- 16. Monthly Growth: Hitung persentase pertumbuhan pendapatan dari bulan ke bulan (Month-over-Month Growth).
 -- 17. Retention Analysis: Tampilkan daftar pelanggan (customer_unique_id) yang melakukan pembelian lebih dari satu kali (Repeat Order).
+SELECT
+	c.customer_unique_id,
+	COUNT(o.order_id) AS repeat_order
+FROM customers c
+	JOIN orders o 
+		ON o.customer_id = c.customer_id
+GROUP BY 1
+HAVING COUNT(o.order_id) > 1
+ORDER BY 1;
 -- 18. Pareto Analysis: Hitung berapa persentase total pendapatan yang dihasilkan oleh 20% kategori produk teratas.
 -- 19. Seller Ranking: Berikan peringkat (Rank) untuk setiap penjual berdasarkan pendapatan di wilayah (state) asal penjual tersebut.
 -- 20. Customer Lifetime Value (Basic): Hitung total pengeluaran kumulatif untuk setiap pelanggan dari transaksi pertama hingga terakhir mereka.
