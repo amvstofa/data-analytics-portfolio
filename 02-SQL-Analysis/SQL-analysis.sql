@@ -168,6 +168,27 @@ FROM orders o
 GROUP BY 1
 ORDER BY 1;
 -- 16. Monthly Growth: Hitung persentase pertumbuhan pendapatan dari bulan ke bulan (Month-over-Month Growth).
+WITH monthly_revenue AS (
+    SELECT
+        TO_CHAR(o.order_purchase_timestamp, 'YYYY-MM') AS bulan,
+        SUM(oi.price) AS revenue
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.order_id
+    WHERE o.order_purchase_timestamp >= '2017-01-01'
+      AND o.order_purchase_timestamp < '2019-01-01'
+    GROUP BY 1
+)
+SELECT
+    bulan,
+    revenue,
+    LAG(revenue) OVER (ORDER BY bulan) AS revenue_bulan_lalu,
+    ROUND(
+        100.0 * (revenue - LAG(revenue) OVER (ORDER BY bulan))
+              / NULLIF(LAG(revenue) OVER (ORDER BY bulan), 0),
+        2
+    ) AS persen_pertumbuhan
+FROM monthly_revenue
+ORDER BY bulan;
 -- 17. Retention Analysis: Tampilkan daftar pelanggan (customer_unique_id) yang melakukan pembelian lebih dari satu kali (Repeat Order).
 SELECT
 	c.customer_unique_id,
@@ -179,5 +200,54 @@ GROUP BY 1
 HAVING COUNT(o.order_id) > 1
 ORDER BY 1;
 -- 18. Pareto Analysis: Hitung berapa persentase total pendapatan yang dihasilkan oleh 20% kategori produk teratas.
+WITH kategori_revenue AS (
+    SELECT
+        p.product_category_name,
+        SUM(oi.price) AS revenue
+    FROM products p
+    JOIN order_items oi ON oi.product_id = p.product_id
+    GROUP BY 1
+),
+ranked AS (
+    SELECT
+        product_category_name,
+        revenue,
+        NTILE(5) OVER (ORDER BY revenue DESC) AS kuintil
+    FROM kategori_revenue
+)
+SELECT
+    ROUND(100.0 * SUM(CASE WHEN kuintil = 1 THEN revenue END) / SUM(revenue), 2)
+        AS persen_revenue_dari_top_20_persen_kategori
+FROM ranked;
 -- 19. Seller Ranking: Berikan peringkat (Rank) untuk setiap penjual berdasarkan pendapatan di wilayah (state) asal penjual tersebut.
+WITH seller_revenue AS (
+    SELECT
+        s.seller_id,
+        s.seller_state,
+        SUM(oi.price) AS total_revenue
+    FROM sellers s
+    JOIN order_items oi ON oi.seller_id = s.seller_id
+    GROUP BY 1, 2
+)
+SELECT
+    seller_id,
+    seller_state,
+    total_revenue,
+    RANK() OVER (PARTITION BY seller_state ORDER BY total_revenue DESC) AS peringkat
+FROM seller_revenue
+ORDER BY seller_state, peringkat;
 -- 20. Customer Lifetime Value (Basic): Hitung total pengeluaran kumulatif untuk setiap pelanggan dari transaksi pertama hingga terakhir mereka.
+SELECT
+    c.customer_unique_id,
+    COUNT(DISTINCT o.order_id)AS total_transaksi,
+    SUM(oi.price + oi.freight_value) AS total_pengeluaran,
+    MIN(o.order_purchase_timestamp) AS transaksi_pertama,
+    MAX(o.order_purchase_timestamp) AS transaksi_terakhir
+FROM customers c
+	JOIN orders o
+		ON o.customer_id = c.customer_id
+	JOIN order_items oi
+		ON oi.order_id = o.order_id
+WHERE o.order_status != 'canceled'
+GROUP BY 1
+ORDER BY total_pengeluaran DESC;
